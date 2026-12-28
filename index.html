@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>CHOK-1 激活码生成器</title>
+<style>
+:root{color-scheme:light;--bg:#f4f7f5;--card:#fff;--ink:#1f2925;--muted:#718078;--line:#dfe8e2;--accent:#218268;--soft:#eaf3ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:22px 14px 40px}
+main{max-width:560px;margin:auto}h1{font-size:22px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 26px #163d2b0b}
+h2{font-size:15px;margin:0 0 10px}label{display:block;font-size:12px;color:var(--muted);margin:11px 0 5px}
+input,textarea{display:block;width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fff;color:var(--ink);font:14px/1.5 inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}input[type=password]{letter-spacing:.02em}
+button{border:0;border-radius:10px;padding:12px 16px;background:var(--accent);color:#fff;font-weight:650;font-size:14px;width:100%;margin-top:12px}
+button.secondary{background:var(--soft);color:var(--ink)}button:disabled{opacity:.5}
+.note{font-size:12px;color:var(--muted)}.warn{background:#fff7e8;border:1px solid #f2dfb7;border-radius:11px;padding:11px 12px;font-size:12px;color:#76541d;line-height:1.6}
+#status{font-size:13px;color:var(--accent);min-height:22px;margin-top:9px}
+#result{min-height:110px;resize:vertical;font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere}
+footer{font-size:11px;color:var(--muted);text-align:center;margin:18px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>CHOK-1 激活码生成器</h1>
+<p class="sub">手机浏览器即可使用 · 本地加密 · 不需要后端</p>
+<div class="warn"><b>隐私说明：</b>本页面的代码在你的浏览器本地运行，不会把 API Key 上传或发送给服务器，也不会写入网页存储。请确认你打开的是 CHOK-1 官方仓库提供的页面；不要把生成的激活码或 API Key 发到聊天群。</div>
+<section class="card">
+<h2>主 AI API（必填）</h2>
+<label for="base">API 地址</label><input id="base" type="url" value="https://api.apinebula.org/v1" autocomplete="off" spellcheck="false">
+<label for="key">API Key</label><input id="key" type="password" placeholder="粘贴主 AI API Key" autocomplete="off">
+<label for="model">模型名称</label><input id="model" value="gpt-6.3-astra" autocomplete="off" spellcheck="false">
+</section>
+<section class="card">
+<h2>豆包实时语音 API（必填）</h2>
+<label for="voiceKey">豆包语音 API Key / Token</label><input id="voiceKey" type="password" placeholder="粘贴豆包实时语音 API Key" autocomplete="off">
+<p class="note">语音音色使用 CHOK-1 当前默认设置，无需选择角色。</p>
+</section>
+<section class="card">
+<h2>图片生成 API（选填）</h2>
+<label for="imageBase">图片 API 地址（留空则沿用主 API）</label><input id="imageBase" type="url" placeholder="https://.../v1" autocomplete="off" spellcheck="false">
+<label for="imageKey">图片 API Key（留空则沿用主 Key）</label><input id="imageKey" type="password" placeholder="选填" autocomplete="off">
+<label for="imgModel">图片模型</label><input id="imgModel" value="gpt-image-2.6" autocomplete="off" spellcheck="false">
+</section>
+<section class="card">
+<button id="generate" type="button">生成 CHOK-1 激活码</button>
+<div id="status" role="status" aria-live="polite"></div>
+<label for="result">生成的激活码</label><textarea id="result" readonly placeholder="生成后会显示在这里"></textarea>
+<button id="copy" class="secondary" type="button">复制激活码</button>
+<button id="clear" class="secondary" type="button">清空本页输入</button>
+</section>
+<p class="note">生成后回到 CHOK-1 APK 的激活页面，粘贴以 CHOK1- 开头的完整代码。激活码只用于配置应用，不是服务商账户密码。</p>
+<footer>CHOK-1 · 离线激活工具</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const SECRET='CHOK-1 offline activation wrapping key v1';
+function b64url(bytes){let s='';for(const n of bytes)s+=String.fromCharCode(n);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function generate(){
+ $('status').textContent='正在本机生成…';$('generate').disabled=true;$('result').value='';
+ try{
+  if(!window.isSecureContext||!crypto.subtle)throw new Error('当前浏览器环境不支持安全加密，请通过 HTTPS 打开本页面。');
+  const base=$('base').value.trim().replace(/\/+$/,'');
+  const keyText=$('key').value.trim(),model=$('model').value.trim(),voiceKey=$('voiceKey').value.trim();
+  if(!/^https:\/\//i.test(base))throw new Error('主 AI API 地址必须以 https:// 开头。');
+  if(!keyText||!model||!voiceKey)throw new Error('请填写主 AI Key、模型名称和豆包语音 Key。');
+  const payload={v:1,base,key:keyText,model,voiceKey,imgModel:$('imgModel').value.trim()||'gpt-image-2.6',voiceId:'zh_female_vv_jupiter_bigtts'};
+  const imageBase=$('imageBase').value.trim().replace(/\/+$/,'');
+  const imageKey=$('imageKey').value.trim();
+  if(imageBase){if(!/^https:\/\//i.test(imageBase))throw new Error('图片 API 地址必须以 https:// 开头。');payload.imageBase=imageBase}
+  if(imageKey)payload.imageKey=imageKey;
+  const raw=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(SECRET));
+  const aesKey=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,new TextEncoder().encode(JSON.stringify(payload))));
+  const envelope={v:1,iv:b64url(iv),data:b64url(ciphertext)};
+  const code='CHOK1-'+b64url(new TextEncoder().encode(JSON.stringify(envelope)));
+  $('result').value=code;$('status').textContent='生成成功。激活码仅显示在本机页面中。';
+ }catch(e){$('status').textContent=e.message||'生成失败，请检查填写内容。'}
+ finally{$('generate').disabled=false}
+}
+$('generate').addEventListener('click',generate);
+$('copy').addEventListener('click',async()=>{
+ const v=$('result').value;if(!v){$('status').textContent='请先生成激活码。';return}
+ try{await navigator.clipboard.writeText(v);$('status').textContent='已复制激活码。'}
+ catch(e){$('result').focus();$('result').select();$('status').textContent='已选中激活码，请长按复制。'}
+});
+$('clear').addEventListener('click',()=>{
+ for(const id of ['key','voiceKey','imageKey','imageBase'])$(id).value='';
+ $('result').value='';$('status').textContent='已清空本页密钥和结果。';
+});
+</script>
+</body>
+</html>
